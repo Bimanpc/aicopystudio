@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Copy Studio</title>
+<style>
+  :root{
+    --bg:#0f1020; --panel:#1a1b33; --panel2:#23243f; --text:#e9e9f6; --muted:#9a9ab8;
+    --accent:#6d4aff; --ok:#38d39f; --err:#ff7b7b; --border:#2e2f52; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px;min-height:100vh;color:var(--text);
+    background:radial-gradient(1200px 600px at 20% -10%,#1e1b45,transparent),var(--bg);
+    font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 2px;display:flex;align-items:center;gap:8px}
+  h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  label{display:block;font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);padding:10px 12px;font:inherit;outline:none;transition:border-color .15s}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  textarea{min-height:170px;resize:vertical;line-height:1.5}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+  .cols{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:start}
+  .actions{display:flex;flex-direction:column;gap:8px;padding-top:22px}
+  button{cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--text);
+    border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;transition:.15s;white-space:nowrap}
+  button:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .btn-ai{background:linear-gradient(135deg,var(--accent),#8a6dff);border-color:transparent;color:#fff}
+  .btn-ghost{background:transparent;font-weight:500}
+  .meta{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+  .status{margin-top:12px;font-size:13px;min-height:20px;color:var(--muted)}
+  .status.ok{color:var(--ok)}
+  .status.err{color:var(--err)}
+  .status.wait{color:#c7b8ff}
+  input[type=range]{padding:0;accent-color:var(--accent)}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px}
+  @media(max-width:760px){
+    .cols{grid-template-columns:1fr}
+    .actions{flex-direction:row;padding-top:0;flex-wrap:wrap}
+    .grid3,.grid2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1><span class="dot"></span>AI Copy Studio</h1>
+  <p class="sub">Γράψε κείμενο αριστερά, πάτα <strong>copy</strong> για απλή αντιγραφή ή <strong>AI</strong> για επεξεργασία με γλωσσικό μοντέλο.</p>
+
+  <!-- ΡΥΘΜΙΣΕΙΣ -->
+  <div class="card">
+    <div class="grid2">
+      <div class="field">
+        <label for="provider">Πάροχος</label>
+        <select id="provider">
+          <option value="openai">OpenAI</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="ollama">Τοπικό (Ollama)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="model">Μοντέλο</label>
+        <input id="model" type="text" value="gpt-4o-mini" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="base">Base URL</label>
+        <input id="base" type="text" value="https://api.openai.com/v1" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="key">API key</label>
+        <input id="key" type="password" placeholder="sk-…" spellcheck="false" autocomplete="off">
+      </div>
+    </div>
+    <div class="grid3" style="margin-top:2px">
+      <div class="field">
+        <label for="task">Εργασία AI</label>
+        <select id="task">
+          <option value="summary">Περίληψη</option>
+          <option value="translate_en">Μετάφραση → Αγγλικά</option>
+          <option value="fix">Διόρθωση λαθών</option>
+          <option value="formal">Επίσημο ύφος</option>
+          <option value="improve">Βελτίωση διατύπωσης</option>
+          <option value="custom">Προσαρμοσμένη οδηγία</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="custom">Δική σου οδηγία (προαιρετικά)</label>
+        <input id="custom" type="text" placeholder="π.χ. Να γίνει tweet σε 2 γραμμές" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="temp">Δημιουργικότητα (temperature): <span id="tempVal">0.3</span></label>
+        <input id="temp" type="range" min="0" max="1" step="0.1" value="0.3">
+      </div>
+    </div>
+    <p class="hint">Οι ρυθμίσεις αποθηκεύονται τοπικά· το API key μόνο στη συνεδρία αυτή (sessionStorage).</p>
+  </div>
+
+  <!-- ΠΕΔΙΑ -->
+  <div class="card">
+    <div class="cols">
+      <div>
+        <label for="from">Πηγή (από)</label>
+        <textarea id="from" placeholder="Γράψε ή επικόλλησε κείμενο…"></textarea>
+        <div class="meta"><span id="fromCount">0</span> χαρακτήρες</div>
+      </div>
+
+      <div class="actions">
+        <button id="btnCopy" class="btn-ghost" title="Αντιγραφή χωρίς AI">copy →</button>
+        <button id="btnAI" class="btn-ai" title="Επεξεργασία με AI (Ctrl+Enter)">AI ⚡</button>
+        <button id="btnClear" class="btn-ghost">Καθάρισμα</button>
+      </div>
+
+      <div>
+        <label for="to">Αποτέλεσμα (προς)</label>
+        <textarea id="to" placeholder="Το αποτέλεσμα θα εμφανιστεί εδώ…"></textarea>
+        <div class="meta">
+          <span id="toCount">0</span> χαρακτήρες
+          <button id="btnClip" class="btn-ghost" style="padding:2px 10px;font-size:12px">Αντιγραφή στο πρόχειρο</button>
+        </div>
+      </div>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+
+const PRESETS = {
+  openai:      { base: "https://api.openai.com/v1",      model: "gpt-4o-mini",         keyNeeded: true  },
+  openrouter:  { base: "https://openrouter.ai/api/v1",   model: "openai/gpt-4o-mini",  keyNeeded: true  },
+  ollama:      { base: "http://localhost:11434/v1",      model: "llama3.1",            keyNeeded: false }
+};
+
+const TASKS = {
+  summary:      "Κάνε μια σύντομη και πιστή περίληψη του κειμένου σε 3–5 βασικά σημεία, στα ελληνικά.",
+  translate_en: "Μετάφρασε το κείμενο στα αγγλικά, διατηρώντας το ύφος και τη σημασία του.",
+  fix:          "Διόρθωσε ορθογραφικά, γραμματικά και συντακτικά λάθη, χωρίς να αλλάξεις το νόημα.",
+  formal:       "Ξαναγράψε το κείμενο σε επίσημο, επαγγελματικό ύφος, στα ελληνικά.",
+  improve:      "Βελτίωσε τη διατύπωση ώστε το κείμενο να είναι πιο σαφές και φυσικό, κρατώντας τη γλώσσα του πρωτοτύπου.",
+  custom:       ""
+};
+
+const SYSTEM = "Είσαι βοηθός επεξεργασίας κειμένου. Απάντησε ΜΟΝΟ με το τελικό κείμενο, χωρίς σχόλια, τίτλους ή επεξηγήσεις. Οδηγία: ";
+
+/* ---------- Βοηθητικές ---------- */
+
+function setStatus(msg, kind) {
+  const el = $("status");
+  el.textContent = msg;
+  el.className = "status" + (kind ? " " + kind : "");
+}
+
+function setBusy(busy) {
+  ["btnAI", "btnCopy", "btnClear"].forEach((id) => { $(id).disabled = busy; });
+  $("btnAI").textContent = busy ? "…" : "AI ⚡";
+}
+
+function updateCounts() {
+  $("fromCount").textContent = $("from").value.length;
+  $("toCount").textContent = $("to").value.length;
+}
+
+/* ---------- Αποθήκευση ρυθμίσεων ---------- */
+
+const store = {
+  save() {
+    const s = {
+      provider: $("provider").value,
+      base: $("base").value,
+      model: $("model").value,
+      task: $("task").value,
+      custom: $("custom").value,
+      temp: $("temp").value
+    };
+    try {
+      localStorage.setItem("ai-copy-settings", JSON.stringify(s));
+      sessionStorage.setItem("ai-copy-key", $("key").value);
+    } catch (e) { /* αγνόησε αποθήκευση αν δεν επιτρέπεται */ }
+  },
+  load() {
+    try {
+      const s = JSON.parse(localStorage.getItem("ai-copy-settings") || "{}");
+      ["provider", "base", "model", "task", "custom", "temp"].forEach((k) => {
+        if (s[k] !== undefined && s[k] !== null) $(k).value = s[k];
+      });
+      const key = sessionStorage.getItem("ai-copy-key");
+      if (key) $("key").value = key;
+    } catch (e) { /* ξεκίνα με προεπιλογές */ }
+    $("tempVal").textContent = $("temp").value;
+  }
+};
+
+/* ---------- Ενέργειες ---------- */
+
+// Ίδια συμπεριφορά με το αρχικό παράδειγμα: απλή αντιγραφή από αριστερά → δεξιά.
+function copyPlain() {
+  $("to").value = $("from").value;
+  updateCounts();
+  setStatus("Έγινε αντιγραφή χωρίς AI.", "ok");
+}
+
+function clearAll() {
+  $("from").value = "";
+  $("to").value = "";
+  updateCounts();
+  setStatus("", "");
+}
+
+async function copyToClipboard() {
+  const text = $("to").value;
+  if (!text) { setStatus("Δεν υπάρχει αποτέλεσμα για αντιγραφή.", "err"); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus("Το αποτέλεσμα αντιγράφηκε στο πρόχειρο.", "ok");
+  } catch (e) {
+    setStatus("Το πρόγραμμα περιήγησης δεν επέτρεψε πρόσβαση στο πρόχειρο.", "err");
+  }
+}
+
+async function runAI() {
+  const text = $("from").value.trim();
+  if (!text) { setStatus("Γράψε πρώτα κείμενο στο αριστερό πεδίο.", "err"); return; }
+
+  const provider = $("provider").value;
+  const preset = PRESETS[provider] || PRESETS.openai;
+  const key = $("key").value.trim();
+  if (preset.keyNeeded && !key) {
+    setStatus("Χρειάζεται API key για τον πάροχο που διάλεξες.", "err");
+    $("key").focus();
+    return;
+  }
+
+  const base = ($("base").value.trim() || preset.base).replace(/\/+$/, "");
+  const model = $("model").value.trim() || preset.model;
+
+  let instruction = TASKS[$("task").value] || "";
+  const custom = $("custom").value.trim();
+  if (custom) instruction = instruction ? instruction + " " + custom : custom;
+  if (!instruction) { setStatus("Διάλεξε εργασία ή γράψε δική σου οδηγία.", "err"); return; }
+
+  setBusy(true);
+  setStatus("Το AI επεξεργάζεται το κείμενο…", "wait");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (key) headers["Authorization"] = "Bearer " + key;
+    if (provider === "openrouter") {
+      headers["HTTP-Referer"] = location.origin;
+      headers["X-Title"] = "AI Copy Studio";
+    }
+
+    const res = await fetch(base + "/chat/completions", {
+      method: "POST",
+      signal: controller.signal,
+      headers: headers,
+      body: JSON.stringify({
+        model: model,
+        temperature: Number($("temp").value),
+        messages: [
+          { role: "system", content: SYSTEM + instruction },
+          { role: "user", content: text }
+        ]
+      })
+    });
+
+    const raw = await res.text();
+    let data = null;
+    try { data = JSON.parse(raw); } catch (e) { /* μη-JSON απάντηση */ }
+
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) || raw.slice(0, 200) || res.statusText;
+      throw new Error("HTTP " + res.status + ": " + msg);
+    }
+
+    const out = data && data.choices && data.choices[0] &&
+                data.choices[0].message && data.choices[0].message.content;
+    if (!out || !out.trim()) throw new Error("Η απάντηση δεν περιείχε κείμενο.");
+
+    $("to").value = out.trim();
+    updateCounts();
+
+    const u = data.usage;
+    setStatus(u ? "Έτοιμο. Tokens: " + u.prompt_tokens + " + " + u.completion_tokens + " = " + u.total_tokens : "Έτοιμο.", "ok");
+  } catch (err) {
+    const m = err.name === "AbortError"
+      ? "Το αίτημα άργησε πολύ και ακυρώθηκε (90s)."
+      : err.message;
+    setStatus("Σφάλμα: " + m, "err");
+  } finally {
+    clearTimeout(timer);
+    setBusy(false);
+  }
+}
+
+/* ---------- Συνδέσεις ---------- */
+
+$("btnCopy").addEventListener("click", copyPlain);
+$("btnAI").addEventListener("click", runAI);
+$("btnClear").addEventListener("click", clearAll);
+$("btnClip").addEventListener("click", copyToClipboard);
+
+$("from").addEventListener("input", updateCounts);
+$("to").addEventListener("input", updateCounts);
+
+$("from").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runAI(); }
+});
+
+$("provider").addEventListener("change", (e) => {
+  const p = PRESETS[e.target.value] || PRESETS.openai;
+  $("base").value = p.base;
+  $("model").value = p.model;
+  $("key").placeholder = p.keyNeeded ? "sk-…" : "δεν χρειάζεται (τοπικό μοντέλο)";
+  store.save();
+});
+
+$("temp").addEventListener("input", () => {
+  $("tempVal").textContent = $("temp").value;
+  store.save();
+});
+
+["base", "model", "task", "custom", "key"].forEach((id) => {
+  $(id).addEventListener("change", store.save);
+});
+
+store.load();
+updateCounts();
+setStatus("Έτοιμο.", "");
+</script>
+</body>
+</html>
